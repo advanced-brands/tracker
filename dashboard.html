@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beacon Recovery Agent Dashboard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #172033;
+      --blue: #185abd;
+      --teal: #0f766e;
+      --surface: #f4f7fb;
+      --border: #d9e2f0;
+      --muted: #64748b;
+      --white: #ffffff;
+      --danger: #b42318;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+      color: var(--navy);
+      background:
+        radial-gradient(circle at top right, rgba(24, 90, 189, 0.12), transparent 28rem),
+        var(--surface);
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.92);
+    }
+
+    .header-inner,
+    main {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .header-inner {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--white);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.healthy .status-dot { background: var(--teal); }
+    .status-pill.offline .status-dot { background: var(--danger); }
+
+    main {
+      padding: 32px 0 48px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(240px, 0.5fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--white);
+      box-shadow: 0 12px 32px rgba(23, 32, 51, 0.06);
+    }
+
+    .card-inner {
+      padding: 24px;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .device-name {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 44px);
+      letter-spacing: -0.03em;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 154px;
+    }
+
+    .metric-value {
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .detail {
+      min-height: 128px;
+    }
+
+    .detail strong {
+      display: block;
+      margin-top: 20px;
+      overflow-wrap: anywhere;
+      font-size: 17px;
+    }
+
+    .error {
+      display: none;
+      margin: 16px 0 0;
+      border: 1px solid #fecdca;
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: var(--danger);
+      background: #fffbfa;
+    }
+
+    .error.visible { display: block; }
+
+    footer {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    @media (max-width: 760px) {
+      .hero,
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <h1>Beacon Recovery Agent</h1>
+      <div id="headerStatus" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="headerStatusText">Connecting</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-label="Agent overview">
+      <article class="card">
+        <div class="card-inner">
+          <p class="eyebrow">Device</p>
+          <h2 id="deviceName" class="device-name">Waiting for agent</h2>
+        </div>
+      </article>
+      <article class="card metric">
+        <div class="card-inner">
+          <p class="eyebrow">Uptime</p>
+          <div id="uptime" class="metric-value">--</div>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid" aria-label="Agent details">
+      <article class="card detail">
+        <div class="card-inner">
+          <p class="eyebrow">Agent status</p>
+          <strong id="agentStatus">Unknown</strong>
+        </div>
+      </article>
+      <article class="card detail">
+        <div class="card-inner">
+          <p class="eyebrow">Windows build</p>
+          <strong id="windowsBuild">Unknown</strong>
+        </div>
+      </article>
+      <article class="card detail">
+        <div class="card-inner">
+          <p class="eyebrow">Network scope</p>
+          <strong id="networkScope">Loopback only</strong>
+        </div>
+      </article>
+    </section>
+
+    <div id="error" class="error" role="alert"></div>
+    <footer id="lastUpdated">Never updated</footer>
+  </main>
+
+  <script>
+    const agentUrl = 'http://127.0.0.1:47831/api/status';
+
+    function formatUptime(seconds) {
+      if (!Number.isFinite(seconds)) return '--';
+      const days = Math.floor(seconds / 86400);
+      const hours = Math.floor((seconds % 86400) / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      if (days > 0) return `${days}d ${hours}h`;
+      if (hours > 0) return `${hours}h ${minutes}m`;
+      return `${minutes}m`;
+    }
+
+    async function refresh() {
+      const headerStatus = document.querySelector('#headerStatus');
+      const headerStatusText = document.querySelector('#headerStatusText');
+      const error = document.querySelector('#error');
+
+      try {
+        const response = await fetch(agentUrl, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Agent returned HTTP ${response.status}`);
+        const status = await response.json();
+
+        document.querySelector('#deviceName').textContent =
+          status.deviceNickname || status.hostname || 'Unnamed device';
+        document.querySelector('#uptime').textContent =
+          formatUptime(status.uptimeSeconds);
+        document.querySelector('#agentStatus').textContent =
+          status.status || 'Unknown';
+        document.querySelector('#windowsBuild').textContent =
+          status.os || 'Unknown';
+        document.querySelector('#networkScope').textContent =
+          status.loopbackOnly ? 'Loopback only' : 'Not reported';
+        document.querySelector('#lastUpdated').textContent =
+          `Last updated ${new Date().toLocaleTimeString()}`;
+
+        headerStatus.className = 'status-pill healthy';
+        headerStatusText.textContent = 'Agent healthy';
+        error.textContent = '';
+        error.classList.remove('visible');
+      } catch (requestError) {
+        headerStatus.className = 'status-pill offline';
+        headerStatusText.textContent = 'Agent offline';
+        error.textContent =
+          'Cannot reach the local Beacon Recovery Agent. Start Agent.exe with --console or run the installer.';
+        error.classList.add('visible');
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>
