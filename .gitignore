@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+services/recovery-api/local.settings.json
+services/recovery-api/node_modules/
+services/recovery-api/dist/
+services/recovery-portal/node_modules/
+services/recovery-portal/dist/
+services/shared/node_modules/
+services/shared/dist/
+.azure/.preview-temp/
+data/
+
+node_modules
